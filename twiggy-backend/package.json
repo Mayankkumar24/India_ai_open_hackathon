@@ -1,0 +1,47 @@
+{
+  "name": "twiggy-backend",
+  "version": "1.0.0",
+  "description": "Twiggy commerce API and remote MCP server",
+  "main": "dist/server.js",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "test": "node --import tsx --test test/*.test.ts",
+    "dev": "node --import tsx --watch src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "check:genie": "node check-genie.mjs",
+    "check:sarvam": "node check-genie.mjs --live --voice",
+    "eval": "npm run build && node eval.mjs",
+    "eval:compare": "npm run build && node eval.mjs --compare"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "UNLICENSED",
+  "type": "module",
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "cors": "^2.8.6",
+    "eventsource-parser": "3.1.1",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "pg": "^8.23.1",
+    "zod": "3.25",
+    "zod-to-json-schema": "^3.25.2"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/node": "^24.19.5",
+    "@types/pg": "^8.23.1",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
