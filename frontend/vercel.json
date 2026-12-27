@@ -1,0 +1,12 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://twiggy.144.24.133.203.sslip.io/api/:path*"
+    },
+    {
+      "source": "/health",
+      "destination": "https://twiggy.144.24.133.203.sslip.io/health"
+    }
+  ]
+}
