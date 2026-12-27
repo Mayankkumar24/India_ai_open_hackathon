@@ -75,6 +75,7 @@ export function normalize(p: Profile) {
 }
 const spice = z.number().int().min(0).max(5);
 export const limits = {
+  min_rating: z.number().min(0).max(5).optional(),
   diet: diet.optional(),
   veg: z.boolean().optional(),
   allergens: allergies.optional(),
@@ -89,7 +90,6 @@ export const filters = {
   query: z.string().max(100).optional(),
   cuisine: z.string().max(60).optional(),
   max_price: money.optional(),
-  min_rating: z.number().min(0).max(5).optional(),
   quantity: quantity.optional(),
 };
 type Filters = z.infer<z.ZodObject<typeof filters>>;

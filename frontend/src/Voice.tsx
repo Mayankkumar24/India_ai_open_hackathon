@@ -48,7 +48,7 @@ export function RecordVoice({
           (window as any).webkitSpeechRecognition;
         if (!Speech)
           throw Error(
-            "Browser voice input unavailable. Set SARVAM_API_KEY on the backend or type instead.",
+            "Voice input is unavailable. Please type instead.",
           );
         const rec = new Speech();
         rec.lang = "en-IN";
@@ -119,7 +119,7 @@ export function RecordVoice({
       aria-label={recording ? "Stop recording" : "Voice input"}
       title={
         sarvam
-          ? "Record with Sarvam · review before sending"
+          ? "Record voice · review before sending"
           : "Browser voice input"
       }
       className={recording ? "recording" : ""}
@@ -219,7 +219,7 @@ export function Speak({
   return (
     <button className="listen" onClick={play}>
       <Volume2 size={15} />
-      {playing ? "Stop audio" : sarvam ? "Listen · Sarvam" : "Listen · Browser"}
+      {playing ? "Stop audio" : "Listen"}
     </button>
   );
 }

@@ -286,7 +286,9 @@ function App() {
     document.querySelector(".conversation")?.scrollTo(0, 0);
     run(async () => {
       await talk(next, previous?.preview?.receipt, render);
-      await sync();
+      const [latestCart,latestOrders] = await Promise.all([api<Cart>("cart"),api<{ orders: Order[] }>("orders")]);
+      setCart(latestCart);
+      setOrders(latestOrders.orders);
     });
   }
   function favorite(d: Food) {
@@ -358,7 +360,7 @@ function App() {
             <small>{d.restaurant}</small>
             <div className="meta">
               <Star size={14} fill="currentColor" />
-              {d.rating.toFixed(1)} <span>·</span>
+              {d.rating.toFixed(1)} dish <span>·</span>
               <Clock3 size={14} />
               {d.eta_minutes} min
             </div>
@@ -708,9 +710,7 @@ function App() {
               </div>
               <div className="sticky">
                 {composer}
-                <small>
-                  Simulated orders · Only confirm a preview you’ve checked
-                </small>
+                
               </div>
             </>
           )}
@@ -938,10 +938,7 @@ function App() {
               )}
               {panel === "Explore" && results && (
                 <small>
-                  {results.mode === "lexical"
-                    ? "Keyword search"
-                    : "Hybrid search"}{" "}
-                  · {shown.length} results
+                  {shown.length} results
                 </small>
               )}
               {!shown.length && (

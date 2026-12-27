@@ -123,8 +123,12 @@ export async function converse({
       return await reply("Stopped. Your cart is unchanged.");
     }
     if (!key()) message = translateNames(normalizeTranscript(message));
-    const cart = basket.parse(await call("view_cart"));
-    const { city, diet, budget, allergens } = await call("get_profile");
+    const [snapshot, customer] = await Promise.all([
+      call("view_cart"),
+      call("get_profile"),
+    ]);
+    const cart = basket.parse(snapshot);
+    const { city, diet, budget, allergens } = customer;
     if (
       state.lastRevision !== undefined &&
       state.lastRevision !== cart.revision

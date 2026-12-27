@@ -21,9 +21,108 @@ const filters = z.object(limits);
 // The planner supplies intent. Only catalogue rows determine prices, IDs and ETAs.
 export async function runDecision(t: Turn, proposal: Plan, profile: Profile) {
   const { state, cart, active, send, reply, clarify, call, show, message } = t;
+  // Defend against a spoken restaurant threshold being parsed as an exact dish score.
+  const threshold =
+    /\brestaurants?\b[^.!?]{0,48}\brating\s+(?:of\s+)?(one|two|three|four|five|[0-5](?:\.\d+)?)\s+(?:or|and)\s+(?:greater|higher|above|more)\b/i.exec(
+      message,
+    );
+  if (threshold) {
+    const raw = threshold[1].toLowerCase();
+    const min = ["zero", "one", "two", "three", "four", "five"].indexOf(raw);
+    const score = min < 0 ? Number(raw) : min;
+    if (score > 5)
+      return clarify(
+        "Restaurant ratings go up to 5. What minimum should I use?",
+      );
+    proposal = { ...proposal, min_rating: score };
+    for (const e of [...(proposal.requests ?? []), ...(proposal.actions ?? [])])
+      if ("rating" in e && e.rating === score) delete e.rating;
+  }
   const change = proposal.budget_change;
   const pending =
     state.draft?.revision === cart.revision ? state.draft.plan : undefined;
+  // A pair from discovery is a selection, not a partially completed cart edit.
+  if (
+    !pending &&
+    state.suggestions &&
+    state.options?.length &&
+    !proposal.browse &&
+    ["add", "batch", "resume"].includes(proposal.action) &&
+    /\b(?:both|dono|donon)\b|दोनों/i.test(message) &&
+    /\b(?:add|order|buy|jodo|daalo|mangao)\b|जोड़|मंगा|ऑर्डर/i.test(message) &&
+    !/\b(?:except|instead|only one|not both|skip|without one|remove|replace|swap)\b/i.test(
+      message,
+    ) &&
+    operations(proposal).every((e) => e.action === "add")
+  ) {
+    const options = state.options;
+    const last = state.history.findLast((h) => h.choices?.length);
+    const spoken = options.filter((d) =>
+      normal(last?.answer ?? "").includes(normal(d.name)),
+    );
+    const pair = options.length === 2 ? options : spoken;
+    if (
+      pair.length !== 2 ||
+      new Set(pair.map((d) => d.id)).size !== 2 ||
+      !pair.every(
+        (d) =>
+          state.suggestions!.ids.includes(d.id) &&
+          last?.choices?.some((c) => c.startsWith(d.id + " ")),
+      )
+    )
+      return clarify(
+        "Which two should I add from " +
+          options
+            .slice(0, 6)
+            .map((d) => d.name)
+            .join(", ") +
+          "?",
+      );
+    const prior = filters.parse(state.suggestions.rules);
+    const edits = operations(proposal);
+    if (
+      edits.length > 2 ||
+      edits.some(
+        (e) =>
+          e.action === "add" &&
+          e.option_id &&
+          !pair.some((d) => d.id === e.option_id),
+      )
+    )
+      return clarify(
+        "I suggested " +
+          pair.map((d) => d.name).join(" and ") +
+          ". Which dishes should I include?",
+      );
+    const actions = pair.map((d) => {
+      const existing = edits.find(
+        (e) =>
+          e.action === "add" &&
+          (e.option_id === d.id || normal(e.query) === normal(d.name)),
+      );
+      return {
+        ...existing,
+        action: "add" as const,
+        query: d.name,
+        option_id: d.id,
+        quantity:
+          existing?.action === "add"
+            ? existing.quantity
+            : (proposal.quantity ?? 1),
+      };
+    });
+    const { requests, quantity, continue_pending, ...rest } = proposal;
+    proposal = {
+      ...prior,
+      ...rest,
+      action: "batch",
+      actions,
+      allergens: [
+        ...new Set([...(prior.allergens ?? []), ...(proposal.allergens ?? [])]),
+      ],
+    };
+    if (change) delete proposal.max_total;
+  }
   const resume =
     proposal.action === "resume" ||
     (!!pending && change?.mode === "ignore" && proposal.action === "preview");
@@ -256,36 +355,48 @@ export async function runDecision(t: Turn, proposal: Plan, profile: Profile) {
       ops = current;
   }
   if (plan.continue_pending && !resume) {
-    if (!pending) return clarify("Which items should I use for this cart?");
-    const previous = operations(pending);
     if (
-      !ops.length ||
-      ops.some(
-        (e) =>
-          e.action !== "add" ||
-          previous.filter(
-            (old) =>
-              old.action === "add" && normal(old.query) === normal(e.query),
-          ).length !== 1,
-      )
+      !pending &&
+      (!ops.length ||
+        ops.some(
+          (e) =>
+            e.action !== "add" ||
+            !e.option_id ||
+            !state.suggestions?.ids.includes(e.option_id),
+        ))
     )
-      return clarify("Which pending dish should I change?");
-    ops = previous.map((old) => {
-      const update = ops.find(
-        (e) =>
-          e.action === "add" &&
-          old.action === "add" &&
-          normal(e.query) === normal(old.query),
-      );
-      return update ? ({ ...old, ...update } as typeof old) : old;
-    });
-    const prior = filters.parse(pending);
-    rules.allergens = [
-      ...new Set([...(prior.allergens ?? []), ...(rules.allergens ?? [])]),
-    ];
-    for (const [key, value] of Object.entries(prior))
-      if (!(key in rules) && !(change && key === "max_total"))
-        Object.assign(rules, { [key]: value });
+      return clarify("Which dish should I add? You can select a dish card.");
+    if (pending) {
+      const previous = operations(pending);
+      if (
+        !ops.length ||
+        ops.some(
+          (e) =>
+            e.action !== "add" ||
+            previous.filter(
+              (old) =>
+                old.action === "add" && normal(old.query) === normal(e.query),
+            ).length !== 1,
+        )
+      )
+        return clarify("Which pending dish should I change?");
+      ops = previous.map((old) => {
+        const update = ops.find(
+          (e) =>
+            e.action === "add" &&
+            old.action === "add" &&
+            normal(e.query) === normal(old.query),
+        );
+        return update ? ({ ...old, ...update } as typeof old) : old;
+      });
+      const prior = filters.parse(pending);
+      rules.allergens = [
+        ...new Set([...(prior.allergens ?? []), ...(rules.allergens ?? [])]),
+      ];
+      for (const [key, value] of Object.entries(prior))
+        if (!(key in rules) && !(change && key === "max_total"))
+          Object.assign(rules, { [key]: value });
+    }
   }
   const refs = cart.items
     .map((d) => normal(d.name))

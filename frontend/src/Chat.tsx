@@ -1,5 +1,5 @@
 import type { Cart, Order } from "./api";
-import { Check, LoaderCircle, Sparkles, X } from "lucide-react";
+import { LoaderCircle, Sparkles } from "lucide-react";
 
 type Trace = { name: string; phase: string; ms?: number };
 export type Turn = {
@@ -103,7 +103,7 @@ export async function talk(
         if (event === "order") turn.order = value;
         if (event === "failure") {
           turn.failed = true;
-          turn.answer = value;
+          turn.answer = /sarvam|deepseek/i.test(value) ? "Genie is temporarily unavailable. Check your cart before retrying." : value;
         }
         if (event === "done") completed = true;
         update({ ...turn });
@@ -140,33 +140,10 @@ export function Reply({
     <div className="reply">
       <div className="engine">
         <Sparkles size={16} />
-        Genie <small>{turn.mode}</small>
+        Genie
         {turn.working && <LoaderCircle className="spin" size={16} />}
       </div>
-      {!!turn.tools?.length && (
-        <details className="trace">
-          <summary>
-            {turn.tools.length} MCP calls ·{" "}
-            {turn.tools.at(-1)?.name.replaceAll("_", " ")}
-          </summary>
-          {turn.diagnostics?.map((line, i) => (
-            <div key={"log" + i}>{line}</div>
-          ))}
-          {turn.tools.map((t, i) => (
-            <div key={i}>
-              {t.phase === "done" ? (
-                <Check size={14} />
-              ) : t.phase === "error" ? (
-                <X size={14} />
-              ) : (
-                <LoaderCircle size={14} />
-              )}{" "}
-              {t.name}
-              <span>{t.ms !== undefined ? t.ms + " ms" : "Running"}</span>
-            </div>
-          ))}
-        </details>
-      )}
+      
       {turn.context && (
         <small className="forecast">
           {turn.context.meal} ·{" "}
@@ -189,7 +166,7 @@ export function Reply({
       {p && (
         <div className="quote">
           <div className="row">
-            <b>{p.again ? "Second approval" : "Order preview"}</b>
+            <b>{p.again ? "Second approval" : "Order preview · Demo"}</b>
             <b>₹{p.cart.total}</b>
           </div>
           {p.cart.groups.map((g) => (

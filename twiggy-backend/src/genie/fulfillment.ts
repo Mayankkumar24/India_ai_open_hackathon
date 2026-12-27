@@ -401,6 +401,38 @@ export async function fulfill(
     );
     delete state.correction;
     delete state.swapTarget;
+    // Keep the spoken pair and visible cards identical for broad discovery.
+    if (
+      !fallback &&
+      key() &&
+      requests.length === 1 &&
+      !requests[0].query &&
+      unique.length >= 2
+    ) {
+      const pair = unique.slice(0, 2);
+      present(pair, rules);
+      state.phase = "choosing";
+      const sum = pair[0].price + pair[1].price;
+      const cap = Math.min(active, rules.max_total ?? Infinity);
+      const over = sum + cart.total > cap;
+      state.question = plan.hinglish
+        ? "Kaunsa add karun?"
+        : "Which would you like to add?";
+      return reply(
+        pair
+          .map((d) => d.name + " ₹" + d.price + " (" + d.eta_minutes + " min)")
+          .join(" · ") +
+          (plan.hinglish ? "। Dono ka total ₹" : ". Together they cost ₹") +
+          sum +
+          (over
+            ? (plan.hinglish
+                ? ", cart limit ₹"
+                : ", which would exceed your cart limit of ₹") + cap
+            : "") +
+          ". " +
+          state.question,
+      );
+    }
     present(unique, rules);
     if (fallback)
       return await clarify(
